@@ -159,9 +159,7 @@ margin-top:15px;
 <main>
 
 <section id="todayPage" class="page active">
-
 <div id="taskList"></div>
-
 </section>
 
 <section id="addPage" class="page">
@@ -254,11 +252,11 @@ margin-top:15px;
 <script>
 
 function getTasks(){
-return JSON.parse(localStorage.getItem("tasks")||"[]")
+return JSON.parse(localStorage.getItem("tasks") || "[]")
 }
 
 function saveTasks(tasks){
-localStorage.setItem("tasks",JSON.stringify(tasks))
+localStorage.setItem("tasks", JSON.stringify(tasks))
 }
 
 let selectedDays=[]
@@ -278,7 +276,7 @@ selectedDays.push(d)
 
 function addTask(){
 
-let title=document.getElementById("title").value
+let title=document.getElementById("title").value.trim()
 
 if(!title){
 alert("Titre requis")
@@ -287,23 +285,20 @@ return
 
 let subtitle=document.getElementById("subtitle").value
 let icon=document.getElementById("icon").value
-let time=document.getElementById("time").value
+let time=document.getElementById("time").value || "00:00"
 let repeat=document.getElementById("repeat").value
 
 let tasks=getTasks()
 
 tasks.push({
-
 id:Date.now(),
 title,
 subtitle,
 icon,
 time,
-days:selectedDays,
+days:[...selectedDays],
 repeat,
-created:new Date().toISOString(),
 doneDates:[]
-
 })
 
 saveTasks(tasks)
@@ -320,12 +315,11 @@ updateStats()
 
 function toggleTask(id){
 
-let tasks=getTasks()
-
 let today=new Date().toISOString().slice(0,10)
 
-tasks.forEach(t=>{
+let tasks=getTasks()
 
+tasks.forEach(t=>{
 if(t.id===id){
 
 if(t.doneDates.includes(today)){
@@ -335,7 +329,6 @@ t.doneDates.push(today)
 }
 
 }
-
 })
 
 saveTasks(tasks)
@@ -353,16 +346,16 @@ let list=document.getElementById("taskList")
 list.innerHTML=""
 
 let today=new Date()
-let day=today.getDay()
-let date=today.toISOString().slice(0,10)
+let todayIndex=today.getDay()
+let todayDate=today.toISOString().slice(0,10)
 
 let tasks=getTasks()
 
-tasks
-.filter(t=>t.days.length===0||t.days.includes(String(day)))
-.forEach(task=>{
+tasks.forEach(task=>{
 
-let done=task.doneDates.includes(date)
+if(task.days.length===0 || task.days.includes(String(todayIndex))){
+
+let done=task.doneDates.includes(todayDate)
 
 let div=document.createElement("div")
 
@@ -376,7 +369,7 @@ div.innerHTML=`
 
 <div>
 <b>${task.title}</b><br>
-<small>${task.subtitle}</small>
+<small>${task.subtitle} • ${task.time}</small>
 </div>
 
 </div>
@@ -389,6 +382,8 @@ onclick="toggleTask(${task.id})">
 
 list.appendChild(div)
 
+}
+
 })
 
 }
@@ -399,16 +394,13 @@ function updateStats(){
 
 let tasks=getTasks()
 
-let total=0
+let total=tasks.length
 let done=0
 
 let today=new Date().toISOString().slice(0,10)
 
 tasks.forEach(t=>{
-if(t.doneDates.includes(today)){
-done++
-}
-total++
+if(t.doneDates.includes(today)) done++
 })
 
 let ctx=document.getElementById("statsChart")
@@ -443,10 +435,8 @@ let firstDay=new Date(year,month,1).getDay()
 let daysInMonth=new Date(year,month+1,0).getDate()
 
 for(let i=0;i<firstDay;i++){
-
 let empty=document.createElement("div")
 cal.appendChild(empty)
-
 }
 
 for(let d=1;d<=daysInMonth;d++){
@@ -455,6 +445,16 @@ let div=document.createElement("div")
 
 div.className="dayBox"
 
+let today=new Date()
+
+if(
+d===today.getDate() &&
+month===today.getMonth() &&
+year===today.getFullYear()
+){
+div.classList.add("today")
+}
+
 div.innerText=d
 
 div.onclick=()=>showDayTasks(year,month,d)
@@ -462,14 +462,6 @@ div.onclick=()=>showDayTasks(year,month,d)
 cal.appendChild(div)
 
 }
-
-}
-
-function changeMonth(v){
-
-currentMonth.setMonth(currentMonth.getMonth()+v)
-
-renderCalendar()
 
 }
 
@@ -485,9 +477,9 @@ let list=document.getElementById("taskListDay")
 
 list.innerHTML=""
 
-tasks
-.filter(t=>t.days.length===0||t.days.includes(String(dayIndex)))
-.forEach(t=>{
+tasks.forEach(t=>{
+
+if(t.days.length===0 || t.days.includes(String(dayIndex))){
 
 let done=t.doneDates.includes(dateStr)
 
@@ -512,7 +504,17 @@ div.innerHTML=`
 
 list.appendChild(div)
 
+}
+
 })
+
+}
+
+function changeMonth(v){
+
+currentMonth.setMonth(currentMonth.getMonth()+v)
+
+renderCalendar()
 
 }
 
