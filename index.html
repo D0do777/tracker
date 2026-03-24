@@ -41,11 +41,6 @@ display:flex;
 justify-content:space-between;
 align-items:center;
 box-shadow:0 4px 12px rgba(0,0,0,0.08);
-transition:0.2s;
-}
-
-.task:active{
-transform:scale(0.98);
 }
 
 .taskInfo{
@@ -122,11 +117,18 @@ background:#007AFF;
 color:white;
 }
 
+.calendarHeader{
+display:flex;
+justify-content:space-between;
+align-items:center;
+margin-bottom:10px;
+font-weight:bold;
+}
+
 .calendar{
 display:grid;
 grid-template-columns:repeat(7,1fr);
 gap:6px;
-margin-top:15px;
 }
 
 .dayBox{
@@ -134,10 +136,16 @@ background:white;
 padding:10px;
 border-radius:10px;
 text-align:center;
+cursor:pointer;
 }
 
-.dark body{
-background:#000;
+.dayBox.today{
+background:#007AFF;
+color:white;
+}
+
+.taskListDay{
+margin-top:15px;
 }
 
 </style>
@@ -146,14 +154,14 @@ background:#000;
 
 <body>
 
-<header>
-Mes Objectifs
-</header>
+<header>Mes Objectifs</header>
 
 <main>
 
 <section id="todayPage" class="page active">
+
 <div id="taskList"></div>
+
 </section>
 
 <section id="addPage" class="page">
@@ -176,11 +184,12 @@ Mes Objectifs
 <option>🍎</option>
 <option>💧</option>
 <option>🛏</option>
-<option>📱</option>
 
 </select>
 
 <input type="time" id="time">
+
+<label>Jours :</label>
 
 <div class="days">
 
@@ -194,6 +203,15 @@ Mes Objectifs
 
 </div>
 
+<label>Répétition :</label>
+
+<select id="repeat">
+
+<option value="once">Cette semaine</option>
+<option value="weekly">Chaque semaine</option>
+
+</select>
+
 <button class="addBtn" onclick="addTask()">Ajouter</button>
 
 </section>
@@ -206,7 +224,19 @@ Mes Objectifs
 
 <section id="calendarPage" class="page">
 
+<div class="calendarHeader">
+
+<button onclick="changeMonth(-1)">◀</button>
+
+<div id="monthLabel"></div>
+
+<button onclick="changeMonth(1)">▶</button>
+
+</div>
+
 <div class="calendar" id="calendar"></div>
+
+<div class="taskListDay" id="taskListDay"></div>
 
 </section>
 
@@ -223,16 +253,8 @@ Mes Objectifs
 
 <script>
 
-const clickSound=new Audio("https://www.soundjay.com/buttons/sounds/button-16.mp3")
-
-function playClick(){
-clickSound.currentTime=0
-clickSound.play()
-}
-
 function getTasks(){
-let tasks=localStorage.getItem("tasks")
-return tasks?JSON.parse(tasks):[]
+return JSON.parse(localStorage.getItem("tasks")||"[]")
 }
 
 function saveTasks(tasks){
@@ -242,13 +264,8 @@ localStorage.setItem("tasks",JSON.stringify(tasks))
 let selectedDays=[]
 
 document.querySelectorAll(".day").forEach(btn=>{
-
 btn.onclick=()=>{
-
-playClick()
-
 btn.classList.toggle("active")
-
 let d=btn.dataset.day
 
 if(selectedDays.includes(d)){
@@ -256,9 +273,7 @@ selectedDays=selectedDays.filter(x=>x!==d)
 }else{
 selectedDays.push(d)
 }
-
 }
-
 })
 
 function addTask(){
@@ -273,17 +288,22 @@ return
 let subtitle=document.getElementById("subtitle").value
 let icon=document.getElementById("icon").value
 let time=document.getElementById("time").value
+let repeat=document.getElementById("repeat").value
 
 let tasks=getTasks()
 
 tasks.push({
+
 id:Date.now(),
 title,
 subtitle,
 icon,
 time,
 days:selectedDays,
-done:false
+repeat,
+created:new Date().toISOString(),
+doneDates:[]
+
 })
 
 saveTasks(tasks)
@@ -302,29 +322,21 @@ function toggleTask(id){
 
 let tasks=getTasks()
 
-tasks=tasks.map(t=>{
+let today=new Date().toISOString().slice(0,10)
+
+tasks.forEach(t=>{
 
 if(t.id===id){
-t.done=!t.done
+
+if(t.doneDates.includes(today)){
+t.doneDates=t.doneDates.filter(d=>d!==today)
+}else{
+t.doneDates.push(today)
 }
 
-return t
+}
 
 })
-
-saveTasks(tasks)
-
-renderTasks()
-
-updateStats()
-
-}
-
-function deleteTask(id){
-
-let tasks=getTasks()
-
-tasks=tasks.filter(t=>t.id!==id)
 
 saveTasks(tasks)
 
@@ -340,14 +352,17 @@ let list=document.getElementById("taskList")
 
 list.innerHTML=""
 
-let today=new Date().getDay()
+let today=new Date()
+let day=today.getDay()
+let date=today.toISOString().slice(0,10)
 
 let tasks=getTasks()
 
 tasks
-.filter(t=>t.days.length===0 || t.days.includes(String(today)))
-.sort((a,b)=>a.time.localeCompare(b.time))
+.filter(t=>t.days.length===0||t.days.includes(String(day)))
 .forEach(task=>{
+
+let done=task.doneDates.includes(date)
 
 let div=document.createElement("div")
 
@@ -366,15 +381,9 @@ div.innerHTML=`
 
 </div>
 
-<div>
-
 <input type="checkbox"
-${task.done?"checked":""}
+${done?"checked":""}
 onclick="toggleTask(${task.id})">
-
-<button onclick="deleteTask(${task.id})">🗑</button>
-
-</div>
 
 `
 
@@ -390,43 +399,133 @@ function updateStats(){
 
 let tasks=getTasks()
 
-let done=tasks.filter(t=>t.done).length
-let total=tasks.length
+let total=0
+let done=0
+
+let today=new Date().toISOString().slice(0,10)
+
+tasks.forEach(t=>{
+if(t.doneDates.includes(today)){
+done++
+}
+total++
+})
 
 let ctx=document.getElementById("statsChart")
 
-if(chart){
-chart.destroy()
-}
+if(chart) chart.destroy()
 
 chart=new Chart(ctx,{
 type:"doughnut",
 data:{
 labels:["Fait","Restant"],
-datasets:[{
-data:[done,total-done]
-}]
+datasets:[{data:[done,total-done]}]
 }
+})
+
+}
+
+let currentMonth=new Date()
+
+function renderCalendar(){
+
+let cal=document.getElementById("calendar")
+
+cal.innerHTML=""
+
+let month=currentMonth.getMonth()
+let year=currentMonth.getFullYear()
+
+document.getElementById("monthLabel").innerText=
+currentMonth.toLocaleString("fr",{month:"long",year:"numeric"})
+
+let firstDay=new Date(year,month,1).getDay()
+let daysInMonth=new Date(year,month+1,0).getDate()
+
+for(let i=0;i<firstDay;i++){
+
+let empty=document.createElement("div")
+cal.appendChild(empty)
+
+}
+
+for(let d=1;d<=daysInMonth;d++){
+
+let div=document.createElement("div")
+
+div.className="dayBox"
+
+div.innerText=d
+
+div.onclick=()=>showDayTasks(year,month,d)
+
+cal.appendChild(div)
+
+}
+
+}
+
+function changeMonth(v){
+
+currentMonth.setMonth(currentMonth.getMonth()+v)
+
+renderCalendar()
+
+}
+
+function showDayTasks(year,month,day){
+
+let date=new Date(year,month,day)
+let dayIndex=date.getDay()
+let dateStr=date.toISOString().slice(0,10)
+
+let tasks=getTasks()
+
+let list=document.getElementById("taskListDay")
+
+list.innerHTML=""
+
+tasks
+.filter(t=>t.days.length===0||t.days.includes(String(dayIndex)))
+.forEach(t=>{
+
+let done=t.doneDates.includes(dateStr)
+
+let div=document.createElement("div")
+
+div.className="task"
+
+div.innerHTML=`
+
+<div class="taskInfo">
+
+<div class="icon">${t.icon}</div>
+
+<div>
+<b>${t.title}</b><br>
+<small>${done?"Fait":"À faire"}</small>
+</div>
+
+</div>
+
+`
+
+list.appendChild(div)
+
 })
 
 }
 
 function showPage(id){
 
-playClick()
-
 document.querySelectorAll(".page")
 .forEach(p=>p.classList.remove("active"))
 
 document.getElementById(id).classList.add("active")
 
-if(id==="statsPage"){
-updateStats()
-}
+if(id==="statsPage") updateStats()
 
-if(id==="calendarPage"){
-renderCalendar()
-}
+if(id==="calendarPage") renderCalendar()
 
 }
 
@@ -440,28 +539,6 @@ selectedDays=[]
 
 document.querySelectorAll(".day")
 .forEach(b=>b.classList.remove("active"))
-
-}
-
-function renderCalendar(){
-
-let cal=document.getElementById("calendar")
-
-cal.innerHTML=""
-
-let days=new Date().getDate()
-
-for(let i=1;i<=31;i++){
-
-let div=document.createElement("div")
-
-div.className="dayBox"
-
-div.innerHTML=i
-
-cal.appendChild(div)
-
-}
 
 }
 
