@@ -32,11 +32,36 @@ padding:15px;
 margin-bottom:90px;
 }
 
+.sectionTitle{
+margin-top:20px;
+font-weight:bold;
+}
+
+.progressBox{
+background:white;
+padding:15px;
+border-radius:12px;
+margin-bottom:15px;
+}
+
+.progressBar{
+height:10px;
+background:#ddd;
+border-radius:10px;
+overflow:hidden;
+}
+
+.progressFill{
+height:10px;
+background:#34C759;
+width:0%;
+}
+
 .task{
 background:white;
 padding:16px;
 border-radius:16px;
-margin-bottom:12px;
+margin-bottom:10px;
 display:flex;
 justify-content:space-between;
 align-items:center;
@@ -50,7 +75,7 @@ align-items:center;
 }
 
 .icon{
-font-size:26px;
+font-size:24px;
 }
 
 nav{
@@ -81,20 +106,18 @@ display:block;
 input,select{
 width:100%;
 padding:12px;
-margin-top:12px;
+margin-top:10px;
 border-radius:10px;
 border:1px solid #ddd;
-font-size:16px;
 }
 
 .addBtn{
-margin-top:20px;
+margin-top:15px;
 background:#007AFF;
 color:white;
 border:none;
-padding:16px;
+padding:15px;
 border-radius:12px;
-font-size:16px;
 }
 
 .days{
@@ -106,23 +129,14 @@ margin-top:10px;
 .day{
 flex:1;
 padding:10px;
-border-radius:8px;
 border:none;
+border-radius:8px;
 background:#e5e5ea;
-font-weight:bold;
 }
 
 .day.active{
 background:#007AFF;
 color:white;
-}
-
-.calendarHeader{
-display:flex;
-justify-content:space-between;
-align-items:center;
-margin-bottom:10px;
-font-weight:bold;
 }
 
 .calendar{
@@ -136,16 +150,6 @@ background:white;
 padding:10px;
 border-radius:10px;
 text-align:center;
-cursor:pointer;
-}
-
-.dayBox.today{
-background:#007AFF;
-color:white;
-}
-
-.taskListDay{
-margin-top:15px;
 }
 
 </style>
@@ -159,17 +163,29 @@ margin-top:15px;
 <main>
 
 <section id="todayPage" class="page active">
+
+<div class="progressBox">
+
+<div id="progressText">0% terminé</div>
+
+<div class="progressBar">
+<div class="progressFill" id="progressFill"></div>
+</div>
+
+<div id="streakText"></div>
+
+</div>
+
 <div id="taskList"></div>
+
 </section>
 
 <section id="addPage" class="page">
 
 <input id="title" placeholder="Titre">
-
 <input id="subtitle" placeholder="Description">
 
 <select id="icon">
-
 <option>📚</option>
 <option>🏃</option>
 <option>💻</option>
@@ -180,14 +196,9 @@ margin-top:15px;
 <option>🎨</option>
 <option>🎵</option>
 <option>🍎</option>
-<option>💧</option>
-<option>🛏</option>
-
 </select>
 
 <input type="time" id="time">
-
-<label>Jours :</label>
 
 <div class="days">
 
@@ -201,13 +212,9 @@ margin-top:15px;
 
 </div>
 
-<label>Répétition :</label>
-
 <select id="repeat">
-
 <option value="once">Cette semaine</option>
 <option value="weekly">Chaque semaine</option>
-
 </select>
 
 <button class="addBtn" onclick="addTask()">Ajouter</button>
@@ -220,24 +227,6 @@ margin-top:15px;
 
 </section>
 
-<section id="calendarPage" class="page">
-
-<div class="calendarHeader">
-
-<button onclick="changeMonth(-1)">◀</button>
-
-<div id="monthLabel"></div>
-
-<button onclick="changeMonth(1)">▶</button>
-
-</div>
-
-<div class="calendar" id="calendar"></div>
-
-<div class="taskListDay" id="taskListDay"></div>
-
-</section>
-
 </main>
 
 <nav>
@@ -245,18 +234,17 @@ margin-top:15px;
 <button onclick="showPage('todayPage')">🏠</button>
 <button onclick="showPage('addPage')">➕</button>
 <button onclick="showPage('statsPage')">📊</button>
-<button onclick="showPage('calendarPage')">📅</button>
 
 </nav>
 
 <script>
 
 function getTasks(){
-return JSON.parse(localStorage.getItem("tasks") || "[]")
+return JSON.parse(localStorage.getItem("tasks")||"[]")
 }
 
 function saveTasks(tasks){
-localStorage.setItem("tasks", JSON.stringify(tasks))
+localStorage.setItem("tasks",JSON.stringify(tasks))
 }
 
 let selectedDays=[]
@@ -276,7 +264,7 @@ selectedDays.push(d)
 
 function addTask(){
 
-let title=document.getElementById("title").value.trim()
+let title=document.getElementById("title").value
 
 if(!title){
 alert("Titre requis")
@@ -309,7 +297,7 @@ showPage("todayPage")
 
 renderTasks()
 
-updateStats()
+updateProgress()
 
 }
 
@@ -335,7 +323,7 @@ saveTasks(tasks)
 
 renderTasks()
 
-updateStats()
+updateProgress()
 
 }
 
@@ -351,14 +339,42 @@ let todayDate=today.toISOString().slice(0,10)
 
 let tasks=getTasks()
 
+let morning=[]
+let afternoon=[]
+let evening=[]
+
 tasks.forEach(task=>{
 
 if(task.days.length===0 || task.days.includes(String(todayIndex))){
 
+let hour=parseInt(task.time.split(":")[0])
+
+if(hour<12) morning.push(task)
+else if(hour<18) afternoon.push(task)
+else evening.push(task)
+
+}
+
+})
+
+createSection("🌅 Matin",morning)
+createSection("☀️ Après-midi",afternoon)
+createSection("🌙 Soir",evening)
+
+function createSection(title,array){
+
+if(array.length===0) return
+
+let h=document.createElement("div")
+h.className="sectionTitle"
+h.innerText=title
+list.appendChild(h)
+
+array.forEach(task=>{
+
 let done=task.doneDates.includes(todayDate)
 
 let div=document.createElement("div")
-
 div.className="task"
 
 div.innerHTML=`
@@ -369,7 +385,7 @@ div.innerHTML=`
 
 <div>
 <b>${task.title}</b><br>
-<small>${task.subtitle} • ${task.time}</small>
+<small>${task.subtitle}</small>
 </div>
 
 </div>
@@ -382,152 +398,30 @@ onclick="toggleTask(${task.id})">
 
 list.appendChild(div)
 
-}
-
 })
 
 }
 
-let chart
+}
 
-function updateStats(){
+function updateProgress(){
+
+let today=new Date().toISOString().slice(0,10)
 
 let tasks=getTasks()
 
 let total=tasks.length
 let done=0
 
-let today=new Date().toISOString().slice(0,10)
-
 tasks.forEach(t=>{
 if(t.doneDates.includes(today)) done++
 })
 
-let ctx=document.getElementById("statsChart")
+let percent=total?Math.round(done/total*100):0
 
-if(chart) chart.destroy()
+document.getElementById("progressText").innerText=percent+"% terminé"
 
-chart=new Chart(ctx,{
-type:"doughnut",
-data:{
-labels:["Fait","Restant"],
-datasets:[{data:[done,total-done]}]
-}
-})
-
-}
-
-let currentMonth=new Date()
-
-function renderCalendar(){
-
-let cal=document.getElementById("calendar")
-
-cal.innerHTML=""
-
-let month=currentMonth.getMonth()
-let year=currentMonth.getFullYear()
-
-document.getElementById("monthLabel").innerText=
-currentMonth.toLocaleString("fr",{month:"long",year:"numeric"})
-
-let firstDay=new Date(year,month,1).getDay()
-let daysInMonth=new Date(year,month+1,0).getDate()
-
-for(let i=0;i<firstDay;i++){
-let empty=document.createElement("div")
-cal.appendChild(empty)
-}
-
-for(let d=1;d<=daysInMonth;d++){
-
-let div=document.createElement("div")
-
-div.className="dayBox"
-
-let today=new Date()
-
-if(
-d===today.getDate() &&
-month===today.getMonth() &&
-year===today.getFullYear()
-){
-div.classList.add("today")
-}
-
-div.innerText=d
-
-div.onclick=()=>showDayTasks(year,month,d)
-
-cal.appendChild(div)
-
-}
-
-}
-
-function showDayTasks(year,month,day){
-
-let date=new Date(year,month,day)
-let dayIndex=date.getDay()
-let dateStr=date.toISOString().slice(0,10)
-
-let tasks=getTasks()
-
-let list=document.getElementById("taskListDay")
-
-list.innerHTML=""
-
-tasks.forEach(t=>{
-
-if(t.days.length===0 || t.days.includes(String(dayIndex))){
-
-let done=t.doneDates.includes(dateStr)
-
-let div=document.createElement("div")
-
-div.className="task"
-
-div.innerHTML=`
-
-<div class="taskInfo">
-
-<div class="icon">${t.icon}</div>
-
-<div>
-<b>${t.title}</b><br>
-<small>${done?"Fait":"À faire"}</small>
-</div>
-
-</div>
-
-`
-
-list.appendChild(div)
-
-}
-
-})
-
-}
-
-function changeMonth(v){
-
-currentMonth.setMonth(currentMonth.getMonth()+v)
-
-renderCalendar()
-
-}
-
-function showPage(id){
-
-document.querySelectorAll(".page")
-.forEach(p=>p.classList.remove("active"))
-
-document.getElementById(id).classList.add("active")
-
-if(id==="statsPage") updateStats()
-
-if(id==="calendarPage") renderCalendar()
+document.getElementById("progressFill").style.width=percent+"%"
 
 }
 
@@ -544,8 +438,17 @@ document.querySelectorAll(".day")
 
 }
 
+function showPage(id){
+
+document.querySelectorAll(".page")
+.forEach(p=>p.classList.remove("active"))
+
+document.getElementById(id).classList.add("active")
+
+}
+
 renderTasks()
-updateStats()
+updateProgress()
 
 </script>
 
